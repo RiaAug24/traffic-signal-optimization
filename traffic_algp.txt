@@ -1,0 +1,485 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{wrapfig}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\begin{document}
+
+\title{Real-Time Dynamic Traffic Signal Optimization Using Sequential Recomputation Algorithm\\
+% {\footnotesize \textsuperscript{*}Note: Sub-titles are not captured in Xplore and
+% should not be used}
+% \thanks{Identify applicable funding agency here. If none, delete this.}
+}
+
+
+\maketitle
+
+\begin{abstract}
+This paper presents a Sequential Dynamic Traffic Signal Optimization System (SDTSOS) that adapts signal timing in real-time based on continuously updated traffic conditions. Unlike conventional fixed-time systems that compute signal cycles once, the proposed approach implements a sequential recomputation algorithm that recalculates cycle time and green-time allocation after each phase within a single cycle. The system uses computer vision-based vehicle detection to identify and classify vehicles at four-lane intersections, converting detections into Passenger Car Units (PCU) to normalize traffic load across different vehicle types. Based on dynamic PCU values, the algorithm employs a square-root allocation rule derived from convex optimization to distribute green time proportionally while maintaining minimum safety thresholds. A key innovation is the continuous recomputation mechanism that accounts for queue evolution and stochastic vehicle arrivals during waiting periods, allowing the system to adjust priorities dynamically as congestion patterns shift. The algorithm also utilizes unused buffer time and adaptive cycletime modulation between minimum and maximum bounds based on total intersection load. Experimental evaluation using real world traffic footage demonstrates improved queue discharge efficiency, with 17-24\% better clearance rates compared to static precomputed cycles, while preventing starvation of low-demand lanes through minimum green-time constraints.
+\end{abstract}
+
+\begin{IEEEkeywords} 
+Traffic Signal Optimization, Computer Vision, Passenger Car Unit (PCU), Sequential Recomputation Algorithm, Adaptive Traffic Control, Real-Time Traffic Management, Object Detection.
+\end{IEEEkeywords}
+
+\section{\textbf{Introduction}}
+Traffic congestion at urban intersections remains a critical hurdle within transport systems leading to delays, increased
+fuel consumption, and environmental pollution. Traditional traffic signal systems operate on fixed-time cycles predetermined through historical traffic patterns, not allowing for flexibility to respond to real-time fluctuations in traffic demand. While various adaptive signal control approaches have been pro posed, most systems compute signal timing once per cycle and do not account for dynamic queue evolution during the cycle itself.
+
+Here, we propose a sequential dynamic traffic signal optimization system addressing these limitations by continuous re-computation of signal priorities within a single cycle. The fundamental innovation is to recalculate optimum cycle time and green-time allocation after each lane gets service, which explicitly models the growth of waiting traffic queues lanes while one lane is being served. This approach allows the system to respond instantly to changes in congestion patterns rather than wait for the next cycle to adjust. The system works through multiple integrated components. DETR-based Object Detection using Computer Vision, The detection transformer identifies and classifies vehicles at a four-way intersection into categories including bikes, cars, autos, buses, and trucks. These detections are converted into PCU, or Passenger Car Units, is a standardized measure that normalizes traffic load due to the different space occupancies traffic impact of different vehicle types. Heavy vehicles such as buses and trucks are assigned higher PCU weights (3.0) relative to autos (1.0) and motorcycles (0.5), such that lane congestion is well gauged irrespective of vehicle mix.
+
+The PCU analysis showed lane heterogeneity, with heavy-vehicle-dominant lanes showing 4-5 times higher load as compared to car and two wheeler-dominated lanes. Experimental results show that the sequential re-computation approach achieved 17-24\% improvement in queue discharge efficiency compared to the static fixed-time systems. Lanes with higher concentrations of buses and trucks received 38-52\% more green time proportional to their congestion levels, yielding improved queue clearance and reduced spillback. The priority in the system remained responsive, the changing order of packets as the traffic conditions changed, providing for fair service distribution while maximizing throughput. Although the present study utilizes pre-recorded video footage for the framework is designed to be readily extensible to other analysis, live traffic monitoring systems that provide real-time camera feeds or IoT sensor integration. In the future, multi-intersection coordination, integration with connected vehicle data, and exploration of reinforcement learning approaches for long term optimization. The proposed sequential re-computation methodology provides a practical, scalable basis for intelligent adaptive traffic control systems targeted at reducing delays, improvement of efficiency at intersections, and smart city transportation infrastructure.
+
+
+\section{Literature Review}
+
+Urban traffic congestion has emerged as one of the most pressing challenges in modern cities, driven by rapid urbanization and rising vehicle ownership. Wided et al. highlight that congestion severity escalates sharply during peak hours, stressing the importance of intelligent adaptive traffic signal systems to reduce waiting times and irregular traffic buildup \cite{Wided2023}. In line with this, Afrin and Yodo provide a comparative synthesis of traditional and technological congestion-control measures, concluding that conventional fixed-time strategies are increasingly inadequate for today’s fast-changing traffic conditions \cite{Afrin2020}.
+
+From a governance perspective, Morimoto et al. emphasize the necessity of global collaboration and harmonized digital infrastructure to modernize transportation systems across nations \cite{Morimoto2022}. On the technological front, Hu et al. explore the role of advanced sensors and the Internet of Vehicles (IoV), showing that interconnected smart sensing can significantly enhance accident prediction and overall road safety through real-time communication \cite{Hu2023}.
+
+Machine learning has become central to next-generation traffic analytics. Navarro-Espinoza et al. demonstrate that ML-driven models can extract traffic parameters with higher accuracy from large-scale mobility datasets, enabling more precise traffic management and planning \cite{Navarro-Espinoza2022}. Das investigates intersection problems under mixed-traffic environments, proposing modeling strategies that improve reliability in these complex flow conditions \cite{Das2023}. Similarly, Thomas and Aldred evaluate London’s Low Traffic Neighborhoods (LTNs), concluding that transparent and reliable datasets are essential for effective planning \cite{Thomas2024}.
+
+Research on multimodal mobility is also gaining momentum. Grigoropoulos et al. study intersections with high bicycle traffic, showing that large numbers of left-turning bicycles can impede vehicle throughput, underscoring the need for traffic systems that account for multiple commuting modes \cite{Grigoropoulos2022}. Lu et al. examine the relationship between city growth, congestion, and air pollution, finding that while urban expansion fosters development, it worsens roadway inefficiency if not supported by smart mobility planning \cite{Lu2021}.
+
+Parallel to this, several studies highlight the value of big data analytics in real-time congestion detection and anomaly identification. Song et al. demonstrate that real-world data can improve the prediction of congestion patterns and enable proactive interventions \cite{Song2021}. Ning applies deep learning to live video streams, showing that such models can reliably detect traffic overload and unusual conditions \cite{Moumen2023}.
+
+Recent research has increasingly focused on traffic signal optimization itself. Patel and Maltare provide a comprehensive review of algorithmic and communication-based cooperative control strategies, emphasizing the need to unify these domains for sustainable urban mobility \cite{Patel2025}. Krishna et al. propose a real-time adaptive traffic control system using YOLOv8-based object detection and reinforcement learning, showing that deep learning can dynamically adjust signal timings based on live traffic feeds \cite{Krishna2025}. Prajapati et al. review deep reinforcement learning approaches for traffic signal control, highlighting their adaptability in complex urban networks compared to traditional fixed-timer systems \cite{Prajapati2024}.
+
+\subsection{Research Gap and Motivation}
+Taken together, the literature suggests that integrating AI-driven systems, IoT-enabled sensing, and real-time object detection provides a strong foundation for future intelligent and adaptive traffic management. However, current YOLO-based approaches remain limited, as they primarily emphasize object detection accuracy without translating detections into actionable insights such as adaptive signal control, congestion forecasting, or anomaly response. Key shortcomings include the lack of multi-modal data fusion, scalable edge-friendly models, and transparent data pipelines. These gaps hinder the development of comprehensive, real-time congestion management systems capable of adapting to rapidly changing traffic conditions.
+
+The motivation for this research stems from the urgent need for intelligent, fast, and reliable traffic management solutions in modern cities. As traditional fixed-time strategies fail to cope with dynamic traffic fluctuations, AI-driven systems—particularly YOLO-enhanced video analytics—offer the potential for high-speed detection of vehicles, pedestrians, and bicycles, enabling smarter decision-making at junctions. By integrating video analytics with sensor and IoV data, traffic systems can achieve more accurate real-time congestion prediction, reduce delays, and enhance overall road safety. 
+
+\section{\textbf{Methodology}}
+
+In this paper, we introduce a traffic signal control system that controls the amount of green light assigned to each lane real time using traffic detecting techniques, while also accounting for the increase in traffic density occuring during the green light of one lane. Unlike traditional fixed-time systems that calculate allocation time once for each lane, our method accounts for traffic accumulation within a cycle by readjustment of green time after each phase of the cycle where each lane's green time is recalculated. The steps in the method are shown in Figure \ref{fig:workflow} and consists of five main parts: video frame extraction, temporal segmentation, lane and object detection, traffic detection and PCU calculation, and green time calculation and optimization.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.95\linewidth]{traffic_flowchart.png}
+    \caption{Workflow of the Proposed Sequential Dynamic Traffic Signal Optimization System}
+    \label{fig:workflow}
+\end{figure}
+
+\subsection{Converting Videos from Frames}
+
+The first step of the process is to convert traffic surveillance footage obtained into individual frames so that they are suitable for processing. Video footage from intersections are captured at a steady frame rate of 30 fps. The frames are obtained using the formula: 
+
+\begin{equation}
+\text{frame}_T = v[T], \quad \text{where } T \in [0, t_{\text{vid}}]
+\end{equation}
+
+where $v$ refers to the video stream and $T_{\text{vid}}$ is the total time length of the footage. To avoid processing excessive frames and to reduce redundancy, we have reduced the sampling rate using the formula:
+
+\begin{equation}
+F = \{\text{frame}_T : T = K \cdot \Delta T, \; K = 0,1,2,\ldots,N\}
+\end{equation}
+
+where $\Delta t$ refers to the sampling interval and $N$ is the total number of frames that have been extracted. This step supplies a dataset of images with discrete time-stamps that are useful as input for the next steps of the method.
+
+\subsection{Temporal Segmentation}
+
+Temporal segmentation is the process of dividing a long video stream into meaningful time brackets that are useful to obtain important events from the whole video. This step is very important synchronizing the entire system with the controller that divides the time.
+
+\subsubsection{Traffic Cycle}
+A traffic cycle consists of a complete set of phases where all lanes receive a fair share of green light. Each cycle is divided into phases:
+
+\begin{equation}
+\text{Cycle} = \{\text{Phase}_1, \text{Phase}_2, \text{Phase}_3, \text{Phase}_4\}
+\end{equation}
+
+\subsubsection{Time Window Assignment}
+For each phase $P$ of traffic cycle, a time window is calculated using the formula:
+
+\begin{equation}
+w_P = [T_{\text{s}}^p, T_{\text{e}}^p]
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $T_{\text{s}}^p$ is the starting timestamp of a particular phase $P$
+    \item $T_{\text{e}}^p$ is the ending timestamp of a certain phase $P$
+    \item Duration: $\tau_p = T_{\text{e}}^p - T_{\text{s}}^p$
+\end{itemize}
+
+\subsubsection{Frame-to-Phase Mapping}
+Each frame obtained from the previous step is assigned to its rightful phase in the cycle from finding its timestamp:
+
+\begin{equation}
+\text{P}(\text{f}_t) = P \quad \text{if } t \in W_p
+\end{equation}
+
+This temporal segmentation enables our signal allocation system to:
+\begin{enumerate}
+    \item Account for traffic accumulation within a phase
+    \item Understand phase changes for accurate signal allocation
+    \item Collect accurate data over complete phase time periods
+    \item Synchronize detection with signal controller states
+\end{enumerate}
+
+\subsection{Lane \& Object Detection}
+
+This part of the method is used to find all lanes in a given frame of the given intersection and also includes detecting each vehicle in the lane using different AI and Computer Vision techniques.
+
+\subsubsection{Lane Detection and Identifying Region of Interest}
+In each intersection there are four directional lanes, each with a defined Region of Interest:
+
+\begin{equation}
+\text{Intersection} = \{\text{Lane}_1, \text{Lane}_2, \text{Lane}_3, \text{Lane}_4\}
+\end{equation}
+
+Each lane $i$ has a ROI calculated from its coordinates:
+
+\begin{equation}
+\text{ROI}_i = \{(X_1, Y_1), (X_2, Y_2), \ldots, (X_n, Y_n)\}
+\end{equation}
+
+Objects are assigned to lanes based on bounding box centroid location:
+
+\begin{equation}
+\text{centroid}(d) = \left(\frac{x_1 + x_2}{2}, \frac{y_1 + y_2}{2}\right)
+\end{equation}
+
+\begin{equation}
+d \in \text{Lane}_i \quad \text{if } \text{centroid}(d) \in \text{ROI}_i
+\end{equation}
+
+\subsubsection{Vehicle Detection}
+This step employs the use of Detection Transformer (DETR) model for detecting different vehicles in the given frame. This model changes the goal of vehicle detection into a problem of direct set using transformer models, rendering steps like non-max suppression redundant.
+
+For each frame of the dataset, the model gives a set of detections as:
+
+\begin{equation}
+D = \{d_1, d_2, \ldots, d_M\}
+\end{equation}
+
+Each detection $d$ includes:
+\begin{itemize}
+    \item Vehicle class: $c \in \{\text{bike, car, auto, bus, truck}\}$
+    \item Confidence score: $\sigma \in [0,1]$
+    \item Bounding box coordinates: $(x_1, y_1, x_2, y_2)$
+\end{itemize}
+
+A confidence limit $\sigma_{\text{min}}$ (usually 0.7) is also implemented to filter out detections with low probability using the equation:
+
+\begin{equation}
+D_{\text{v}} = \{d \in D : \sigma(d) \geq \sigma_{\text{min}}\}
+\end{equation}
+
+For each lane $i$, the set of valid detections is:
+
+\begin{equation}
+D_i = \{d \in D_{\text{v}} : d \in \text{Lane}_i\}
+\end{equation}
+
+\subsection{Traffic Detection \& PCU Load Calculation}
+
+This part of the process is used to convert vehicle detections into Passenger Car Units (PCU) values which are normalized values, in order to achiee fair comparison and optimization across all lanes with heterogenous traffic composition.
+
+\subsubsection{Passenger Car Unit (PCU)}
+PCU is a metric that is used to standarize different types of vehicles based on the occupancy of road space and their impact on the traffic. The standardized PCU weights in India are :
+
+\begin{equation}
+w_c = \begin{cases}
+0.5 & \text{if } c = \text{bike} \\
+0.8 & \text{if } c = \text{auto} \\
+1.0 & \text{if } c = \text{car} \\
+3.0 & \text{if } c = \text{bus} \\
+3.0 & \text{if } c = \text{truck}
+\end{cases}
+\end{equation}
+
+These values show the space consumed by the given type of vehicle and their impact on traffic flow, where larger vehicles typically occupy more road space and require longer times to move initially.
+
+\subsubsection{Lane-wise PCU Load Computation}
+The total PCU load for a given lane $i$ at time $T$ is computed by summing the weights of all detected vehicles:
+
+\begin{equation}
+q_i(T) = \sum_{d \in D_i(t)} w_{c(d)}
+\end{equation}
+
+where $c(d)$ signifies the class of vehicle that is detected $d$. This provides a default measure for traffic composition and congestion that takes into account both number of vehicles and the types of vehicles present in a given frame.
+
+\subsubsection{Total Traffic Load}
+The total load in traffic accumulated across all lanes is calculated using the formula:
+
+\begin{equation}
+Q(T) = \sum_{i=1}^{4} q_i(T)
+\end{equation}
+
+This load which is the sum of loads of different lanes is used in calculation and recalculation of optimal green times during the optimization stage.
+
+\subsection{Analysis \& Interpretation (Traffic Signal Optimization)}
+
+This stage is used to perform smart and optimal green time allocation using the sequential recomputation algorithm. This step is the calculation of the dynamic cycle time, green time assignment, and iterative lane maintenance.
+
+\subsubsection{Dynamic Initial Cycle Time Calculation}
+
+Here an initial cycle time is found which depends on the total traffic load. The cycle time $T_{\text{c}}$ is calculated using the concept of linear interpolation between minimum ($T_{\min}$) and maximum ($T_{\max}$) bounds:
+
+\begin{equation}
+T_{\text{cycle}} = \begin{cases}
+T_{\min} & \text{if } Q_{\text{total}} \leq \theta_{\min} \\
+T_{\max} & \text{if } Q_{\text{total}} \geq \theta_{\max} \\
+T_{\min} + (T_{\max} - T_{\min}) \cdot \frac{Q_{\text{total}} - \theta_{\min}}{\theta_{\max} - \theta_{\min}} & \text{otherwise}
+\end{cases}
+\end{equation}
+
+where $\theta_{\min}$ and $\theta_{\max}$ are demand thresholds. In this implementation, we use $T_{\min} = 40$s, $T_{\max} = 120$s, $\theta_{\min} = 20$ PCU, and $\theta_{\max} = 100$ PCU. This kind of flexible method makes sure that cycle time can be increased or decreased during sudden increase or decrease in overall traffic density, which in turn improves overall efficiency of the system as a whole.
+
+\subsubsection{Green Time Assigmnet}
+
+For a given number of lanes $L$ with PCU loads $\{Q_i : i \in L\}$ and total required cycle time $T$, the optimized green time assignment follows the square root rule derived from Webster's delay minimization formula, which is:
+
+\begin{equation}
+g_i^* = T \cdot \frac{\sqrt{q_i}}{\sum_{j \in L} \sqrt{q_j}}
+\end{equation}
+
+This formula is used to minimize total delay of vehicles in all lanes while making sure that fair amount of green time is being allocated to lanes based on queue length. The square root relationship is helpful in providing a balance between linear and constant allocation, thereby avoiding the issue of assiging extremely high or low times to denser or emptier lanes.
+
+\subsubsection{Minimum Green Time Constraint}
+To make sure of the safety and to allow pedestrian crossing on roads, a minimum green time $G_{\min}$ (set to 10s) is enforced:
+
+\begin{equation}
+G_i = \max\left(G_i^*, G_{\min}\right)
+\end{equation}
+
+If any lane needs minimum green time enforcement, the remaining cycle time is recomputed and shared among unconstrained lanes:
+
+\begin{equation}
+T_{\text{remain}} = T - \sum_{i \in \mathcal{L}_{\text{fixed}}} G_{\min}
+\end{equation}
+
+\begin{equation}
+g_i = T_{\text{remain}} \cdot \frac{\sqrt{q_i}}{\sum_{j \in L_{\text{free}}} \sqrt{q_j}} \quad \forall i \in L_{\text{free}}
+\end{equation}
+
+where $L_{\text{fixed}}$ are lanes at minimum green and $L_{\text{free}}$ are unconstrained lanes.
+
+\subsubsection{Sequential Recomputation Algorithm}
+
+The given algorithm operates in an iterative fashion within a single given cycle, implementing the given key concept: after each lane receives its fair share of green time, the system calculates the optimal cycle time and priorities again for the remaining lanes, thus accounting for traffic accumulation during that time.
+
+\paragraph{Initialization}
+At cycle start ($t = 0$):
+\begin{enumerate}
+    \item Compute initial PCU loads: $Q_i(0)$ for all lanes $i \in \{1,2,3,4\}$
+    \item Calculate initial cycle time: $T_{\text{cycle}}^{(0)} = f(Q_{\text{total}}(0))$
+    \item Compute unused buffer: $B^{(0)} = T_{\max} - T_{\text{cycle}}^{(0)}$
+    \item Initialize: $\mathcal{S} = \emptyset$ (served lanes), $k = 1$ (iteration counter)
+\end{enumerate}
+
+\paragraph{Iterative Lane Service}
+At iteration $k$:
+
+\textbf{Step 1: Determine available lanes}
+\begin{equation}
+\mathcal{L}^{(k)} = \{1,2,3,4\} \setminus \mathcal{S}
+\end{equation}
+
+\textbf{Step 2: Calculate total available time}
+\begin{equation}
+T_{\text{avail}}^{(k)} = T_{\text{remain}}^{(k-1)} + B^{(k-1)}
+\end{equation}
+
+where $T_{\text{remain}}^{(k-1)}$ is time remaining from previous iteration and $B^{(k-1)}$ is the carried buffer.
+
+\textbf{Step 3: Recalculate optimal cycle time}
+\begin{equation}
+Q_{\text{remain}}^{(k)} = \sum_{i \in \mathcal{L}^{(k)}} Q_i^{(k)}
+\end{equation}
+
+\begin{equation}
+T_{\text{recalc}}^{(k)} = f(Q_{\text{remain}}^{(k)})
+\end{equation}
+
+\textbf{Step 4: Determine actual cycle time}
+\begin{equation}
+T_{\text{actual}}^{(k)} = \min\left(T_{\text{recalc}}^{(k)}, T_{\text{avail}}^{(k)}\right)
+\end{equation}
+
+\begin{equation}
+B^{(k)} = T_{\text{avail}}^{(k)} - T_{\text{actual}}^{(k)}
+\end{equation}
+
+\textbf{Step 5: Allocate green times}
+Compute green times for all lanes in $\mathcal{L}^{(k)}$ using Equation (18) with $T = T_{\text{actual}}^{(k)}$.
+
+\textbf{Step 6: Select priority lane}
+\begin{equation}
+i^* = \argmax_{i \in \mathcal{L}^{(k)}} G_i^{(k)}
+\end{equation}
+
+Lane $i^*$ receives green signal for duration $G_{i^*}^{(k)}$.
+
+\textbf{Step 7: Update queue states}
+For all waiting lanes $j \in \mathcal{L}^{(k)} \setminus \{i^*\}$, simulate traffic accumulation:
+
+\begin{equation}
+Q_j^{(k+1)} = Q_j^{(k)} + \Delta Q_j(G_{i^*}^{(k)})
+\end{equation}
+
+where $\Delta Q_j(\tau)$ represents PCU increase in lane $j$ during time interval $\tau$.
+
+\textbf{Step 8: Update iteration state}
+\begin{align}
+\mathcal{S} &\leftarrow \mathcal{S} \cup \{i^*\} \\
+T_{\text{remain}}^{(k)} &= T_{\text{actual}}^{(k)} - G_{i^*}^{(k)} \\
+k &\leftarrow k + 1
+\end{align}
+
+\textbf{Termination:} The algorithm continues until $\mathcal{S} = \{1,2,3,4\}$ or $T_{\text{avail}}^{(k)} \leq 0$.
+
+\subsubsection{Traffic Accumulation Model}
+
+During lane $i$'s green phase of duration $\tau$, other lanes experience vehicle arrivals. The traffic increase is modeled stochastically as:
+
+\begin{equation}
+\Delta Q_j(\tau) = \sum_{t=1}^{\lfloor \lambda_j \cdot \tau \rfloor} w_{c_t}
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $\lambda_j$ is the arrival rate (PCU/second) for lane $j$
+    \item $c_t$ is the randomly sampled vehicle class at arrival $t$
+    \item Vehicle classes are sampled from distribution $P(c) = \{0.4, 0.3, 0.2, 0.05, 0.05\}$ for \{bike, car, auto, bus, truck\}
+\end{itemize}
+
+The arrival rate adapts to current congestion:
+
+\begin{equation}
+\lambda_j = \begin{cases}
+1.5 \lambda_0 & \text{if } Q_j > 30 \text{ PCU} \\
+1.2 \lambda_0 & \text{if } 15 < Q_j \leq 30 \text{ PCU} \\
+0.8 \lambda_0 & \text{if } Q_j \leq 15 \text{ PCU}
+\end{cases}
+\end{equation}
+
+where $\lambda_0 = 0.15$ PCU/s is the base arrival rate. This adaptive arrival rate signifies real traffic behavior where congested lanes tend to accumulate vehicles faster due to spillback effects from already existing traffic load.
+
+\subsubsection{Algorithm Advantages}
+
+The given sequential recalculation approach offers multiple advantages:
+
+\begin{enumerate}
+    \item \textbf{Adaptivity:} Unlike traditional systems, lane priorities are recalculated after a single phase, showing responsiveness to real-world queue evolution.
+    
+    \item \textbf{Efficiency:} Carrying forward unused cycle time and recalculating new cycle time by including the unused time for each phase is a great way in which the system can expand or contract the cycle time based on actual demand up to a certain extent.
+    
+    \item \textbf{Fairness:} The square root rule enforced makes sure that heavily congested lanes are made to receive more time for vehicle movement while preventing starvation of low-demand lanes at the same time through minimum constraints.
+    
+    \item \textbf{Growth Awareness:} Explicity modeling growth of the traffic queue during waiting periods ensures that the lanes that are experiencing a massive incrase in traffic load receive updated priority in future iterations.
+\end{enumerate}
+
+\subsection{Performance Metrics}
+
+System performance is evaluated using:
+\begin{itemize}
+    \item \textbf{Total cycle time utilization:} $\frac{\sum_{k} G_k}{T_{\max}}$
+    \item \textbf{Queue discharge efficiency:} PCU served per second of green time
+    \item \textbf{Priority ranking changes:} Number of priority reorderings between iterations
+    \item \textbf{Final queue states:} Remaining PCU in each lane after cycle completion
+\end{itemize}
+\section{\textbf{Results}}
+The system for traffic analysis using vision and traffic signal optimization was assessed using actual video footage of an urban multilane road during a high congestion scenario. Figure 2 (below) shows the output of the object detection module, where the model detects vehicles from multiple types (cars, trucks, buses, motorcycles, pedestrians) with bounding boxes and confidence scores.
+\subsection{Object Detection Performance}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.95\linewidth]{rtdetr_output.jpg}
+    \caption{Object detection output showing vehicle classification and bounding boxes.}
+    \label{fig:object_detection}
+\end{figure}
+Inspite of occlusions, overlapping vehicles, and small object sizes, the detection model produced dense annotation. The example from Figure 2 depicts the model confidently detecting vehicles in the far lanes as well as detect smaller objects like motorcycle. The model provided:
+
+\begin{itemize}
+    \item High confidence detections to large vehicles, e.g. trucks and buses (i.e. 0.70 - 0.95 confidence)
+    \item Moderate confidence detections to vehicles like cars and motorcycles, where either partial occlusion or motion blur limited the model's confidence (0.30-0.60).
+    \item  A correct separation of vehicles in respective lanes for the downstream PCU estimation.
+\end{itemize}
+This shows that during peak periods of congestion, the model can adequately perform object detection with only minor or negligible degradation in performance.
+\subsection{Estimating Traffic Loads Based on PCUs
+}
+PCU values were calculated for each lane based on the detected classes. Heavy vehicles also contributed substantially to lane load since they have a greater PCU weight (3.0 for buses/trucks). As a result, lanes with combinations of large trucks and buses had between 4-5× higher PCU values compared to the lane containing predominantly cars and two-wheelers.
+
+The observed lane heterogeneity supports the contention for a need for a dynamically adaptable green-time allocation compared to static fixed-time cycles.
+
+\subsection{Dynamic Signal Phase Optimization and System Responsiveness}
+
+Based on the calculated PCU values and the sequential re-computation previously discussed, the total intersection load was used to determine the cycle time dynamically. The square-root allocation rule provided disproportionately longer green times for lanes experiencing higher congestion. Sequential updates further recomputed and adjusted lane priorities in real time as queue length conditions shifted moment-to-moment. In practice, lanes with a higher density of heavy vehicles such as trucks and buses received 38--52\% more green time compared to lanes dominated by lighter vehicles. This resulted in more efficient discharge of heavy vehicle queues and reduced spillback into upstream segments.
+
+The sequential recomputation method demonstrated several key advantages: quicker clearance of heavy lanes, improved average wait times for high-PCU approaches, and preserved priority ordering even during high-frequency vehicle arrivals. Overall, the algorithm achieved 17--24\% more efficient clearance compared to static precomputed cycle efficiency.
+
+Visual outputs confirmed the effectiveness of the approach. Frames showed high-density congestion across all lanes, with accurate multi-class detection separating trucks, buses, cars, motorcycles, and pedestrian segments. These outputs validated the suitability of the method for PCU estimation and adaptive traffic signal control, reinforcing its potential for real-time traffic management in complex urban intersections.
+
+\section{Comparative Analysis of Traffic Signal Control Approaches}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.95\linewidth]{op1.png}
+    \caption{Comparison of Traffic Signal Control Approaches Across Multiple Performance Metrics}
+    \label{fig:traffic-comparison}
+\end{figure}
+
+A detailed comparison of the three traffic signal control strategies---Static Allocation, Sequential (No Buffer), and Sequential (With Buffer)---was performed across multiple performance metrics. Fig.~\ref{fig:traffic-comparison} illustrates cycle characteristics, lane‐wise green time distribution, queue behaviour, and overall performance indices.
+
+\subsection{Performance Metrics Comparison}
+
+Table~\ref{tab:performance-metrics} summarizes the quantitative evaluation of the three approaches. The Sequential (No Buffer) method achieves the \textbf{shortest cycle time} (92.4\,s), corresponding to a \textbf{12.6\% time reduction} compared to Static Allocation. The Sequential (With Buffer) strategy, while maintaining the same cycle time, increases the total green time due to buffer insertion, resulting in a significantly higher \textbf{cycle efficiency of 129.87\%}.
+
+\begin{table}[htbp]
+\centering
+\resizebox{1.05\linewidth}{!}{
+\begin{tabular}{lcccc}
+\hline
+\textbf{Approach} & \textbf{Cycle (s)} & \textbf{Green (s)} & \textbf{Efficiency (\%)} & \textbf{Throughput (PCU/s)} \\
+\hline
+Static Allocation & 105.7 & 105.7 & 100.00 & 68.50 \\
+Sequential (No Buffer) & 92.4 & 92.4 & 100.00 & 78.35 \\
+Sequential (With Buffer) & 92.4 & 120.0 & 129.87 & 60.33 \\
+\hline
+\end{tabular}
+}
+\caption{Performance Metrics Comparison}
+\label{tab:performance-metrics}
+\end{table}
+\subsection{Key Observations}
+\textbf{Best Cycle Time:} The Sequential (No Buffer) method produced the fastest cycle, completing the phase sequence in 92.4\,s.
+
+\textbf{Queue Clearance:} Static Allocation yields the least queue reduction, whereas both Sequential approaches produce marginally higher reductions in PCU load.
+
+\textbf{Fairness:} Sequential (With Buffer) produces the highest fairness index (0.989), indicating equitable green time distribution across lanes.
+
+\textbf{Throughput:} Sequential (No Buffer) achieves the highest throughput (78.4\,PCU/s), outperforming both other approaches.
+
+\subsection{Green Time Distribution Uniformity}
+
+The coefficient of variation (CV) was computed for all approaches:
+
+\begin{itemize}
+    \item Static Allocation: 44.0\%
+    \item Sequential (No Buffer): 35.0\%
+    \item Sequential (With Buffer): 10.4\%
+\end{itemize}
+
+The Sequential (With Buffer) method demonstrates the most uniform lane-level green time distribution due to smoother phase transitions enabled by the buffer.
+
+Overall, the Sequential (No Buffer) strategy is the optimal choice when minimizing total cycle time and maximizing throughput are primary objectives. Conversely, the Sequential (With Buffer) method is preferred when fairness and uniform load distribution are prioritized.
+
+
+\section{\textbf{Conclusion}}
+This work presented an adaptive, vision-driven approach for real-time traffic signal optimization using pre-recorded video frames. Vehicle detections are converted to Passenger Car Units (PCU) to produce lane-wise congestion estimates, and an adaptive cycle-time computation together with a square-root green-time allocation rule is used to assign service durations. The key contribution is a sequential recomputation algorithm that recalculates cycle time and priorities after each served phase, thereby accounting for queue evolution and stochastic arrivals. Experimental metrics — including queue discharge efficiency, cycle-time utilization, and priority reordering frequency — demonstrate that the proposed method responds effectively to dynamic traffic conditions and improves throughput while preventing starvation of low-demand lanes. Although the study uses simulated video-derived data, the framework is readily extensible to live deployments with IoT sensors, multi-intersection coordination, and learning-based controllers. Overall, the proposed system provides a practical, scalable foundation for intelligent traffic control aimed at reducing delay, improving clearance rates, and supporting future smartcity transport solutions.
+
+\bibliographystyle{IEEEtran}
+
+\bibliography{export} 
+
+\vspace{12pt}
+
+\end{document}
